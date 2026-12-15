@@ -1,0 +1,471 @@
+﻿Excellent question.
+When developers first learn **Factory**, **Strategy**, and **Repository**, they often feel Repository is also "another interface with multiple implementations". Structurally it looks similar, but the **purpose** is completely different.
+Let's compare them the same way we did for Factory vs Strategy.
+
+---
+
+# First understand the problem Repository solves
+
+Suppose you have a POS system.
+
+You need to save and retrieve orders.
+
+Without Repository:
+
+public class OrderService
+{
+    public void CreateOrder(Order order)
+    {
+        SqlConnection connection =
+            new SqlConnection("connection string");
+
+        connection.Open();
+
+        SqlCommand command =
+            new SqlCommand("INSERT INTO Orders ...", connection);
+
+        command.ExecuteNonQuery();
+
+        connection.Close();
+    }
+}
+
+---
+
+### Problems
+
+Your business logic now knows:
+
+- SQL Server
+- Connection strings
+- Queries
+- Database details
+
+So your service is doing **two jobs**:
+
+1. Business logic
+2. Data access logic
+
+This violates **Single Responsibility Principle (SRP)**.
+
+---
+
+# Repository Pattern Solution
+
+Move all database operations into a separate class.
+
+Think:
+
+OrderService
+     |
+     |
+     V
+IOrderRepository
+     |
+     |
+     V
+Database
+
+Now OrderService doesn't care whether data comes from:
+
+- SQL Server
+- MySQL
+- API
+- Memory
+- File
+
+It just asks the repository.
+
+------------------------------------
+
+# Repository Pattern Mental Model
+
+Imagine a restaurant.
+
+### Customer
+
+Customer doesn't go to kitchen.
+
+He talks to waiter.
+
+text
+Customer
+   |
+   V
+ Waiter
+   |
+   V
+ Kitchen
+
+The waiter is the Repository.
+
+---
+
+# Step-by-Step Example
+
+---
+
+## Step 1 Create Entity
+
+csharp
+public class Order
+{
+    public int Id { get; set; }
+
+    public string CustomerName { get; set; }
+}
+
+---
+
+## Step 2 Create Repository Interface
+
+csharp
+public interface IOrderRepository
+{
+    void Add(Order order);
+
+    Order GetById(int id);
+
+    List<Order> GetAll();
+}
+
+
+This defines:
+
+text
+What operations are possible
+
+
+not
+
+text
+How they are performed
+----------------------------------------------------------
+## Step 3 Create Concrete Repository
+
+For simplicity we'll use memory.
+
+public class OrderRepository : IOrderRepository
+{
+    private List<Order> _orders =
+        new List<Order>();
+
+    public void Add(Order order)
+    {
+        _orders.Add(order);
+    }
+
+    public Order GetById(int id)
+    {
+        return _orders.FirstOrDefault(o => o.Id == id);
+    }
+
+    public List<Order> GetAll()
+    {
+        return _orders;
+    }
+}
+------------------------------------------------------------
+
+## Step 4 Business Layer
+
+public class OrderService
+{
+    private readonly IOrderRepository _repository;
+
+    public OrderService(IOrderRepository repository)
+    {
+        _repository = repository;
+    }
+
+    public void CreateOrder(Order order)
+    {
+        _repository.Add(order);
+
+        Console.WriteLine("Order Created");
+    }
+
+    public void ShowOrder(int id)
+    {
+        Order order = _repository.GetById(id);
+
+        Console.WriteLine(order.CustomerName);
+    }
+}
+
+
+Notice:
+
+csharp
+_repository.Add(order);
+
+
+No SQL code.
+
+No EF code.
+
+No database code.
+
+---
+
+## Step 5 Usage
+
+csharp
+class Program
+{
+    static void Main()
+    {
+        IOrderRepository repository =
+            new OrderRepository();
+
+        OrderService service =
+            new OrderService(repository);
+
+        service.CreateOrder(new Order
+        {
+            Id = 1,
+            CustomerName = "Sushant"
+        });
+
+        service.ShowOrder(1);
+    }
+}
+
+
+Output:
+
+text
+Order Created
+Sushant
+
+
+---
+
+# Where is the Pattern Here?
+
+The key line:
+
+csharp
+private readonly IOrderRepository _repository;
+
+
+OrderService talks to:
+
+csharp
+IOrderRepository
+
+
+not
+
+csharp
+OrderRepository
+
+
+This is the pattern.
+
+---
+
+# Real Production Example
+
+Instead of memory:
+
+csharp
+public class SqlOrderRepository
+    : IOrderRepository
+{
+}
+
+
+Later:
+
+csharp
+public class OracleOrderRepository
+    : IOrderRepository
+{
+}
+
+
+Later:
+
+csharp
+public class ApiOrderRepository
+    : IOrderRepository
+{
+}
+
+
+OrderService remains unchanged.
+
+---
+
+# Compare with Factory
+
+Factory asks:
+
+text
+Which object should I create?
+
+
+Example:
+
+csharp
+PaymentFactory.Create("Card")
+
+
+Returns:
+
+csharp
+CardPayment
+
+
+---
+
+Repository asks:
+
+text
+Where should I get/save data?
+
+
+Example:
+
+csharp
+_repository.GetById(1)
+
+
+Returns:
+
+csharp
+Order
+
+
+---
+
+# Compare with Strategy
+
+Strategy asks:
+
+text
+Which algorithm should run?
+
+
+Example:
+
+csharp
+DiscountStrategy
+
+
+Regular:
+
+csharp
+5%
+
+
+Premium:
+
+csharp
+10%
+
+
+Staff:
+
+csharp
+20%
+
+
+---
+
+Repository asks:
+
+text
+How do I access data?
+
+
+---
+
+# Interview Cheat Sheet
+
+### Factory
+
+Purpose:
+
+text
+Object Creation
+
+
+Question:
+
+text
+Which object should I create?
+
+
+Example:
+
+text
+PaymentFactory
+
+
+---
+
+### Strategy
+
+Purpose:
+
+text
+Behavior Selection
+
+
+Question:
+
+text
+Which algorithm should run?
+
+
+Example:
+
+text
+Discount Calculation
+
+
+---
+
+### Repository
+
+Purpose:
+
+text
+Data Access Abstraction
+
+
+Question:
+
+text
+Where should data come from?
+
+
+Example:
+
+text
+OrderRepository
+CustomerRepository
+MenuRepository
+
+
+---
+
+# Real Example From Your POS Experience
+
+If an interviewer asks:
+
+> Have you used Repository Pattern?
+
+You can answer:
+
+> "Yes. In our POS application we used Repository Pattern to isolate data access logic from business logic. Services interacted with interfaces such as `IOrderRepository` and `ITransactionRepository` rather than directly using Entity Framework or SQL queries. This improved maintainability, testability, and allowed us to switch data access implementations without affecting the business layer."
+
+This is the kind of answer expected from a 5+ year .NET developer.
+
+A very common follow-up question after Repository is:
+
+> "If Entity Framework already has DbSet and DbContext repositories, why do we need Repository Pattern on top of EF?"
+
+That's one of the most frequently asked senior-level interview questions.
